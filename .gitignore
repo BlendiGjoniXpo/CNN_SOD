@@ -2,3 +2,6 @@
 dataset/
 dataset_resized/
 dataset_augmented/
+dataframes/
+best.pth
+sod_model.pth

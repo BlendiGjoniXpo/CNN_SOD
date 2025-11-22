@@ -2,7 +2,10 @@ import pandas as pd
 import numpy as np
 from PIL import Image, ImageEnhance
 from sklearn.model_selection import train_test_split
+from torch.utils.data import Dataset, DataLoader
+import torch
 import os
+
 
 
 #Resize all images to a consistent format (128×128 or 224×224).
@@ -98,60 +101,81 @@ def augment_dataset(input_base_dir, output_base_dir):
 augment_dataset('dataset_resized', 'dataset_augmented')
 
 # Normalize pixel values (0–1 range).
-def create_dataframe(directory):
-    subfolders = ['images', 'images_mask']
-    dataframes= {}
+def load_dataset(directory):
+    img_dir = os.path.join(directory, 'images')
+    mask_dir = os.path.join(directory, 'images_mask')
 
-    for subfolder in subfolders:
-        input_dir = os.path.join(directory, subfolder)
+    images = []
+    masks = []
 
-        image_data = []
-        filenames = []
+    for filename in sorted(os.listdir(img_dir)):
+        if not filename.lower().endswith(('.png', '.jpg', '.jpeg')):
+            continue
 
-        for filename in sorted(os.listdir(input_dir)):
-            if filename.lower().endswith(('.png', '.jpg', '.jpeg')):
-                input_path = os.path.join(input_dir, filename)
+        img_path = os.path.join(img_dir, filename)
+        mask_path = os.path.join(mask_dir, filename)
 
-                try:
-                    img = Image.open(input_path)
-                    img_array = np.asarray(img) / 255.0
+        try:
+            img = Image.open(img_path).convert('RGB')
+            mask = Image.open(mask_path).convert('L')
 
-                    if subfolder == 'images_mask':
-                        img_array = (img_array > 0.5).astype(np.float32)
+            img_array = np.array(img) / 255.0  # shape: (H, W, 3)
+            mask_array = (np.array(mask) / 255.0 > 0.5).astype(np.float32)  # shape: (H, W)
 
-                    flattened = img_array.flatten()
-                    image_data.append(flattened)
-                    filenames.append(filename)
+            images.append(img_array)
+            masks.append(mask_array)
 
-                except Exception as e:
-                    print(f"Failed to read {filename}: {e}")
+        except Exception as e:
+            print(f"Failed to read {filename}: {e}")
 
-        if image_data:
-            df = pd.DataFrame(image_data, index=filenames)
-            df.columns = [f'pixel_{i}' for i in range(df.shape[1])]
-            dataframes[subfolder] = df
-            print(f"Created {subfolder} dataframe: {df.shape}")
+    images = np.array(images)
+    masks = np.array(masks)
 
-    return dataframes["images"], dataframes["images_mask"]
+    print(f"Loaded {len(images)} samples. Image shape: {images[0].shape}, Mask shape: {masks[0].shape}")
+    return images, masks
 
-images_df, images_mask_df = create_dataframe('dataset_augmented')
-
-print(images_df.head())
+images_df, images_mask_df = load_dataset('dataset_augmented')
 
 
 # Split into Train (70%), Validation (15%), and Test (15%).
-def split_data(images_df, images_mask_df):
-    assert images_df.index.equals(images_df.index)
+images, masks = load_dataset('dataset_augmented')
 
-    X_train, X_val_test, y_train, y_val_test = train_test_split(images_df, images_mask_df, test_size=0.3, random_state=0)
+X_train, X_val_test, y_train, y_val_test = train_test_split(
+    images, masks, test_size=0.3, random_state=0
+)
 
-    X_val, X_test, y_val, y_test = train_test_split(X_val_test, y_val_test, test_size = 0.5, random_state=0)
+X_val, X_test, y_val, y_test = train_test_split(
+    X_val_test, y_val_test, test_size=0.5, random_state=0
+)
 
-    print(f"Total samples: {len(images_df)}")
-    print(f"Training set: {len(X_train)} samples ({len(X_train) / len(images_df) * 100:.1f}%)")
-    print(f"Validation set: {len(X_val)} samples ({len(X_val) / len(images_df) * 100:.1f}%)")
-    print(f"Test set: {len(X_test)} samples ({len(X_test) / len(images_df) * 100:.1f}%)")
+print(f"Training: {len(X_train)}, Validation: {len(X_val)}, Test: {len(X_test)}")
 
-    return X_train, X_val, X_test, y_train, y_val, y_test
+class SODDataset(Dataset):
+    def __init__(self, images, masks, transform):
+        self.images = images
+        self.masks = masks
+        self.transform = transform
 
-X_train, X_val, X_test, y_train, y_val, y_test = split_data(images_df, images_mask_df)
+    def __len__(self):
+        return len(self.images)
+
+    def __getitem__(self, idx):
+        img = self.images[idx]
+        mask = self.masks[idx]
+
+        img = torch.tensor(img, dtype=torch.float32).permute(2,0,1)
+        mask = torch.tensor(mask, dtype=torch.float32).unsqueeze(0)
+
+        if self.transform:
+            img, mask = self.transform(img, mask)
+
+        return img, mask
+
+
+train_dataset = SODDataset(X_train, y_train, transform=None)
+val_dataset = SODDataset(X_val, y_val, transform=None)
+test_dataset = SODDataset(X_test, y_test, transform=None)
+
+train_loader = DataLoader(train_dataset, batch_size=16, shuffle=True)
+val_loader = DataLoader(val_dataset, batch_size=16, shuffle=True)
+test_loader = DataLoader(test_dataset, batch_size=16, shuffle=True)
