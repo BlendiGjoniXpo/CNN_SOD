@@ -134,9 +134,6 @@ def load_dataset(directory):
     print(f"Loaded {len(images)} samples. Image shape: {images[0].shape}, Mask shape: {masks[0].shape}")
     return images, masks
 
-images_df, images_mask_df = load_dataset('dataset_augmented')
-
-
 # Split into Train (70%), Validation (15%), and Test (15%).
 images, masks = load_dataset('dataset_augmented')
 

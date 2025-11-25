@@ -5,3 +5,4 @@ dataset_augmented/
 dataframes/
 best.pth
 sod_model.pth
+eval_outputs/

@@ -8,11 +8,11 @@ print("Using device:", device)
 
 def sod_loss(pred, target):
     bce = nn.BCELoss()(pred, target)
+    smooth = 1e-6
     intersection = (pred * target).sum()
-    union = pred.sum() + target.sum() - intersection
-    iou = intersection / (union + 1e-6)
-    loss = bce + 0.5 * (1 - iou)
-    return loss
+    dice = (2*intersection + smooth) / (pred.sum() + target.sum() + smooth)
+    return bce + (1 - dice)
+
 
 def train_one_epoch(model, optimizer, loader):
     model.train()
