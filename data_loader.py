@@ -1,6 +1,6 @@
 import pandas as pd
 import numpy as np
-from PIL import Image, ImageEnhance
+from PIL import Image, ImageEnhance, ImageFilter
 from sklearn.model_selection import train_test_split
 from torch.utils.data import Dataset, DataLoader
 import torch
@@ -51,19 +51,40 @@ resize_dataset('dataset', 'dataset_resized', (224, 224))
 def augment_image(img, mask):
     augmented_pairs = []
 
+    # 1. Horizontal flip
     img_flip = img.transpose(Image.Transpose.FLIP_LEFT_RIGHT)
     mask_flip = mask.transpose(Image.Transpose.FLIP_LEFT_RIGHT)
     augmented_pairs.append((img_flip, mask_flip, "_flip"))
 
+    # 2. Vertical flip
+    img_flip_v = img.transpose(Image.Transpose.FLIP_TOP_BOTTOM)
+    mask_flip_v = mask.transpose(Image.Transpose.FLIP_TOP_BOTTOM)
+    augmented_pairs.append((img_flip_v, mask_flip_v, "_flipv"))
+
+    # 3. Rotation +20
     img_rot = img.rotate(20, resample=Image.Resampling.BILINEAR)
     mask_rot = mask.rotate(20, resample=Image.Resampling.NEAREST)
-    augmented_pairs.append((img_rot, mask_rot, "_rot"))
+    augmented_pairs.append((img_rot, mask_rot, "_rot20"))
 
-    enhancer = ImageEnhance.Brightness(img)
-    img_bright = enhancer.enhance(1.3)
+    # 4. Rotation -20
+    img_rot2 = img.rotate(-20, resample=Image.Resampling.BILINEAR)
+    mask_rot2 = mask.rotate(-20, resample=Image.Resampling.NEAREST)
+    augmented_pairs.append((img_rot2, mask_rot2, "_rot-20"))
+
+    # 5. Brightness
+    img_bright = ImageEnhance.Brightness(img).enhance(1.3)
     augmented_pairs.append((img_bright, mask, "_brightness"))
 
+    # 6. Contrast
+    img_contrast = ImageEnhance.Contrast(img).enhance(1.5)
+    augmented_pairs.append((img_contrast, mask, "_contrast"))
+
+    # 7. Gaussian Blur
+    img_blur = img.filter(ImageFilter.GaussianBlur(radius=2))
+    augmented_pairs.append((img_blur, mask, "_blur"))
+
     return augmented_pairs
+
 
 def augment_dataset(input_base_dir, output_base_dir):
     img_dir = os.path.join(input_base_dir, 'images')

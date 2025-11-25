@@ -57,7 +57,7 @@ if __name__ == '__main__':
 
     best_val_loss = float('inf')
 
-    for epoch in range(20):
+    for epoch in range(35):
         train_loss = train_one_epoch(model, optimizer, train_loader)
         val_loss = validate(model, val_loader)
 
