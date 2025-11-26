@@ -2,6 +2,8 @@
 
 This project implements a **Salient Object Detection** system using a CNN encoder-decoder architecture in PyTorch.  
 It detects the most visually important object(s) in an image and produces a saliency mask.
+The model was trained with the ECSSD dataset. To train, make a directory in the root "dataset",
+and "dataset/images", "dataset/images_mask".
 
 ## Project Files
 
